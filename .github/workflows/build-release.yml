@@ -1,0 +1,93 @@
+name: Build and Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar dependencias
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Pruebas unitarias
+        run: python -m unittest discover -s tests -v
+
+  build-linux:
+    needs: test
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Dependencias del sistema
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zip unzip
+      - name: Compilar ejecutables Linux
+        run: bash scripts/build_linux.sh
+      - name: Publicar artefacto Linux
+        uses: actions/upload-artifact@v4
+        with:
+          name: EZ-Agent-DVR-Linux
+          path: dist/EZ-Agent-DVR-*-Linux.zip
+          if-no-files-found: error
+
+  build-windows:
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compilar ejecutables Windows
+        shell: cmd
+        run: scripts\build_windows.bat
+      - name: Publicar artefacto Windows
+        uses: actions/upload-artifact@v4
+        with:
+          name: EZ-Agent-DVR-Windows
+          path: dist/EZ-Agent-DVR-*-Windows.zip
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-linux, build-windows]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar artefactos
+        uses: actions/download-artifact@v4
+        with:
+          pattern: EZ-Agent-DVR-*
+          path: release-assets
+          merge-multiple: true
+      - name: Crear release con los ejecutables
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/*.zip
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          body: |
+            ## CCTV Desktop — EZ Agent DVR ${{ github.ref_name }}
+
+            Descarga el ZIP de tu plataforma, descomprímelo y ejecuta:
+
+            - **Windows 10/11:** `Instalar.bat` (instala en `%LOCALAPPDATA%\\Programs\\CCTV Desktop` y crea accesos directos) o directamente `CCTV-Desktop\\CCTV-Setup\\CCTV-Setup.exe`.
+            - **Linux:** `chmod +x CCTV-Desktop/Instalar.sh && ./CCTV-Desktop/Instalar.sh` o directamente `CCTV-Desktop/CCTV-Setup/CCTV-Setup`.
+
+            Requiere Agent DVR instalado (el instalador oficial de iSpy/Agent DVR). CCTV Desktop no modifica Agent DVR ni duplica su instalación: usa su API oficial y su interfaz web en una ventana dedicada.
+
+            CCTV Setup incluye un botón **Buscar actualizaciones** que consulta la última release de este repositorio y actualiza la aplicación.

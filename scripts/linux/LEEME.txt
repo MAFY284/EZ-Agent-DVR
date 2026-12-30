@@ -1,0 +1,24 @@
+CCTV Desktop — EZ Agent DVR (Linux)
+===================================
+
+Requisitos:
+  - Agent DVR instalado y accesible en local (por defecto http://127.0.0.1:8090).
+  - Linux x86_64 con entorno gráfico (X11 o Wayland/XWayland).
+
+Uso rápido (sin instalar):
+  1. Descomprime este ZIP.
+  2. Ejecuta:  ./CCTV-Desktop/CCTV-Setup/CCTV-Setup
+     (primera vez: asistente de configuración en 3 pasos).
+  3. Al terminar, pulsa "Abrir CCTV Viewer" o ejecuta:
+     ./CCTV-Desktop/CCTV-Viewer/CCTV-Viewer
+
+Instalación opcional en el usuario (copia a ~/.local/opt/cctv-desktop y crea
+accesos directos en el menú de aplicaciones):
+  ./CCTV-Desktop/Instalar.sh
+
+Atajos de CCTV Viewer:
+  F11          alternar pantalla completa
+  Esc          salir de pantalla completa
+  Ctrl+Q       cerrar CCTV Viewer (Agent DVR sigue funcionando)
+  Mueve el ratón a la esquina superior derecha para mostrar los botones
+  "Salir de pantalla completa" y "Cerrar".

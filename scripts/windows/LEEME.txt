@@ -1,0 +1,37 @@
+CCTV Desktop — EZ Agent DVR (Windows 10 / 11)
+=============================================
+
+Requisitos:
+  - Agent DVR instalado (instalador oficial AgentDVRSetup.exe). Por defecto en
+    C:\Program Files\Agent con el servicio de Windows "Agent" en el puerto 8090.
+  - Windows 10 u 11 de 64 bits.
+
+Instalación recomendada (un clic):
+  1. Descomprime este ZIP en una carpeta cualquiera.
+  2. Haz doble clic en "Instalar.bat".
+     Copia las aplicaciones a %LOCALAPPDATA%\Programs\CCTV Desktop y crea los
+     accesos directos "CCTV Setup" y "CCTV Viewer" en el Escritorio y el menú Inicio.
+  3. Se abrirá CCTV Setup: completa el asistente (servidor, almacenamiento y cámaras).
+  4. Al terminar pulsa "Abrir CCTV Viewer". A partir de ahora, el uso diario es
+     hacer doble clic en "CCTV Viewer": se abre la vista en directo a pantalla
+     completa, arrancando Agent DVR si estuviera detenido.
+
+Uso sin instalar:
+  - Ejecuta directamente CCTV-Desktop\CCTV-Setup\CCTV-Setup.exe (pide permisos
+    de administrador para poder configurar el servicio de Agent DVR).
+  - Uso diario: CCTV-Desktop\CCTV-Viewer\CCTV-Viewer.exe
+
+Atajos de CCTV Viewer:
+  F11          alternar pantalla completa
+  Esc          salir de pantalla completa
+  Ctrl+Q       cerrar CCTV Viewer (Agent DVR sigue funcionando)
+  Mueve el ratón a la esquina superior derecha para mostrar los botones
+  "Salir de pantalla completa" y "Cerrar".
+
+Notas:
+  - No se modifica Agent DVR ni se duplica su instalación: CCTV Desktop usa su
+    API oficial y su interfaz web nativa dentro de una ventana dedicada.
+  - Las credenciales se guardan cifradas con DPAPI (Windows).
+  - Antes de cada cambio de configuración y al detectar una actualización de
+    Agent DVR se crea una copia de seguridad automática en
+    %LOCALAPPDATA%\CCTVDesktop\backups.

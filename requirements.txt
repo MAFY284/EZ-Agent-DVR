@@ -1,0 +1,4 @@
+# Dependencias de ejecución de CCTV Desktop
+PySide6==6.12.1
+requests>=2.31
+cryptography>=42
