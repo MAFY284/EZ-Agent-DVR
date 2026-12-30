@@ -245,9 +245,15 @@ if (Test-Path -LiteralPath $stage) {{ Remove-Item -LiteralPath $stage -Recurse -
 Expand-Archive -LiteralPath $zip -DestinationPath $stage -Force
 $src = $stage
 if ($inner -ne '') {{ $src = Join-Path $stage $inner }}
-# Copiar respetando la estructura (CCTV-Setup y CCTV-Viewer)
+# Copiar el contenido de cada carpeta dentro de la carpeta equivalente de la instalación
 Get-ChildItem -LiteralPath $src -Force | ForEach-Object {{
-    Copy-Item -LiteralPath $_.FullName -Destination $root -Recurse -Force
+    $dest = Join-Path $root $_.Name
+    if ($_.PSIsContainer) {{
+        if (-not (Test-Path -LiteralPath $dest)) {{ New-Item -ItemType Directory -Path $dest -Force | Out-Null }}
+        Copy-Item -Path (Join-Path $_.FullName '*') -Destination $dest -Recurse -Force
+    }} else {{
+        Copy-Item -LiteralPath $_.FullName -Destination $dest -Force
+    }}
 }}
 Start-Process -FilePath $relaunch -WorkingDirectory (Split-Path -Parent $relaunch)
 """
