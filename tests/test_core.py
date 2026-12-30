@@ -62,6 +62,12 @@ class VersionAndUpdaterTests(unittest.TestCase):
             with zipfile.ZipFile(zp2, "w") as zf:
                 zf.writestr("CCTV-Setup/CCTV-Setup.exe", "x")
             self.assertEqual(updater.inspect_update_zip(zp2), "")
+            # ZIP creado con Compress-Archive en Windows (separadores '\')
+            zp3 = Path(td) / "u3.zip"
+            with zipfile.ZipFile(zp3, "w") as zf:
+                zf.writestr("CCTV-Desktop\\CCTV-Setup\\CCTV-Setup.exe", "x")
+                zf.writestr("CCTV-Desktop\\CCTV-Viewer\\CCTV-Viewer.exe", "y")
+            self.assertEqual(updater.inspect_update_zip(zp3), "CCTV-Desktop")
 
 
 class RtspTests(unittest.TestCase):

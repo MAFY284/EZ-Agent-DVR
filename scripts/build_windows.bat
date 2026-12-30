@@ -6,7 +6,7 @@ for /f %%v in ('python packaging\get_version.py') do set VERSION=%%v
 
 if not exist ".venv\Scripts\python.exe" (
   echo Creando entorno virtual...
-  py -3 -m venv .venv || python -m venv .venv
+  python -m venv .venv || py -3 -m venv .venv
 )
 call .venv\Scripts\activate.bat
 python -m pip install -q --upgrade pip

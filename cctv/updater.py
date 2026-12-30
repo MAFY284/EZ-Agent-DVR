@@ -199,7 +199,8 @@ def _looks_like_release_root(path: Path) -> bool:
 def inspect_update_zip(zip_path: Path) -> str:
     """Devuelve la carpeta interna (dentro del ZIP) que contiene las apps."""
     with zipfile.ZipFile(zip_path) as zf:
-        names = zf.namelist()
+        # Compress-Archive de Windows puede usar '\' como separador en el ZIP
+        names = [n.replace("\\", "/") for n in zf.namelist()]
     roots = {n.split("/")[0] for n in names if n and not n.startswith("__MACOSX")}
     # Si todo está bajo una única carpeta raíz, se elimina ese nivel al extraer
     if len(roots) == 1:
