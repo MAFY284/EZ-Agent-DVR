@@ -236,6 +236,33 @@ class Task(QThread):
             self.ok.emit(result)
 
 
+def _wait_active_tasks_on_quit() -> None:
+    """Evita destruir QThread en ejecución al cerrar la aplicación."""
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance()
+    while _ACTIVE_TASKS:
+        task = next(iter(_ACTIVE_TASKS))
+        try:
+            if task.isRunning():
+                task.wait(6000)
+        except RuntimeError:
+            pass
+        _ACTIVE_TASKS.discard(task)
+    if app is not None:
+        app.processEvents()
+
+
+def _ensure_quit_handler() -> None:
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance()
+    if app is None or getattr(app, "_cctv_quit_handler_installed", False):
+        return
+    app._cctv_quit_handler_installed = True
+    app.aboutToQuit.connect(_wait_active_tasks_on_quit)
+
+
 def run_task(
     parent: QWidget,
     fn: Callable[[], object],
@@ -244,6 +271,7 @@ def run_task(
     busy_text: Optional[str] = None,
 ) -> Task:
     """Ejecuta fn en un hilo y llama a on_ok/on_err en el hilo de la interfaz."""
+    _ensure_quit_handler()
     dlg: Optional[QProgressDialog] = None
     if busy_text:
         dlg = QProgressDialog(busy_text, "", 0, 0, parent)

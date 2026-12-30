@@ -493,10 +493,13 @@ class ViewerWindow(QWidget):
                 t.stop()
             except Exception:
                 pass
-        for w in (self._health_worker, self._recovery_worker):
+        for w, wait_ms in ((self._health_worker, 8000), (self._recovery_worker, 1500)):
             try:
                 if w is not None and w.isRunning():
-                    w.wait(1200)
+                    if not w.wait(wait_ms):
+                        # No bloquear el cierre por una recuperación en curso
+                        w.terminate()
+                        w.wait(800)
             except Exception:
                 pass
         super().closeEvent(event)
