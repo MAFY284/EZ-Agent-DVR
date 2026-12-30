@@ -33,7 +33,7 @@
 └───────────────┬────────────────────────────────────────────────────┘
                 │ Qt WebEngine (perfil persistente)
                 ▼
-        http://127.0.0.1:<puerto>/?viewIndex=0   (interfaz nativa de Agent DVR)
+        http://127.0.0.1:<puerto>/?viewIndex=0&playaudio=true   (interfaz nativa de Agent DVR)
 ```
 
 ## Aplicaciones independientes, configuración compartida
@@ -56,7 +56,7 @@
 2. Si no hay configuración: mensaje claro + botón «Abrir CCTV Setup».
 3. `prepare_viewer()` en hilo: carga config, detecta Agent, comprueba API; si no responde llama a `ServiceManager.ensure_running()` y espera hasta 45 s; lee estado y versión; crea backup si cambió la versión de Agent; obtiene las cámaras activadas (XML + espejo de config) y su estado online.
 4. Si no hay cámaras activadas: ofrece abrir CCTV Setup.
-5. Se muestra `ViewerWindow` a pantalla completa (`config.viewer.fullscreen`): perfil WebEngine persistente, carga la UI nativa, inyecta CSS/JS cada 1,5 s (cierra modales, aplica vista 0 con las cámaras activadas).
+5. Se muestra `ViewerWindow` a pantalla completa (`config.viewer.fullscreen`): perfil WebEngine persistente, script de arranque que activa `autoplayAudio` antes de cargar la página (sobrevive a recargas), carga la UI nativa con `playaudio=true`, inyecta CSS/JS cada 1,5 s (fuerza audio sin silenciar, cierra modales, aplica vista 0 con las cámaras activadas).
 6. `HealthWorker` cada 6 s: si la API cae, muestra aviso persistente y lanza `RecoveryWorker` (hasta 3 intentos de `ensure_running`); al volver recarga la página. Si cambia la lista de cámaras activadas, actualiza la vista en caliente.
 7. Controles: `F11`, `Esc`, `Ctrl+Q`/`Ctrl+W`; botones ocultos que aparecen en la esquina superior derecha. Al cerrar no se toca el servicio.
 

@@ -12,6 +12,18 @@ from __future__ import annotations
 
 import json
 
+# Script que se inyecta en DocumentCreation (antes del JavaScript de Agent DVR)
+# para que el reproductor nazca con audio activado incluso si la página se
+# recarga (p. ej. al cerrar el diálogo inicial de idioma).
+AUTOPLAY_BOOTSTRAP_JS = r"""
+(function () {
+  try {
+    localStorage.setItem('autoplayAudio', 'true');
+    localStorage.setItem('muted', 'false');
+  } catch (e) {}
+})();
+"""
+
 KIOSK_CSS = """
 #mainControls, #mainControls2, #tabControls, #navSystem, #navScrim,
 #sidebar, #alertcontainer, #playerClose, #toast, #context-menu,
@@ -108,8 +120,28 @@ KIOSK_JS = r"""
     }
   };
 
+  window.__cctvEnsureAudio = function () {
+    try {
+      var a = window.agent;
+      if (!a) return 'noagent';
+      a.autoplayAudio = true;
+      var v = a.videoPlayer;
+      if (v && v.muted) v.muted = false;
+      var au = a.audioPlayer;
+      if (au) {
+        if (au.muted) au.muted = false;
+        if (au.srcObject && au.paused && v && !v.paused) {
+          var p = au.play();
+          if (p && typeof p.catch === 'function') p.catch(function () {});
+        }
+      }
+      return 'ok';
+    } catch (e) { return 'err'; }
+  };
+
   window.__cctvTick = function (ids) {
     try { window.__cctvEnsureStyle(); } catch (e) {}
+    try { window.__cctvEnsureAudio(); } catch (e) {}
     var m = 'none';
     try { m = window.__cctvCloseModals(); } catch (e) { m = 'none'; }
     var r = 'none';
@@ -120,6 +152,11 @@ KIOSK_JS = r"""
   return 'ok';
 })();
 """
+
+
+def autoplay_bootstrap_js() -> str:
+    """Script temprano para que el audio arranque activado desde el primer momento."""
+    return AUTOPLAY_BOOTSTRAP_JS
 
 
 def kiosk_js() -> str:

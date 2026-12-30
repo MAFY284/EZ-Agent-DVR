@@ -7,7 +7,7 @@ from typing import Optional
 
 from PySide6.QtCore import QEvent, QPoint, QSize, Qt, QThread, QTimer, QUrl, Signal
 from PySide6.QtGui import QCursor, QKeySequence, QShortcut
-from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile, QWebEngineSettings
+from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile, QWebEngineScript, QWebEngineSettings
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import (
     QFrame,
@@ -109,6 +109,20 @@ class ViewerWindow(QWidget):
         except Exception:
             pass
 
+        # Audio activado desde el primer instante: el reproductor de Agent DVR
+        # nace silenciado salvo que autoplayAudio esté activo antes de cargar
+        # la página (y el diálogo inicial de idioma puede recargarla).
+        try:
+            autoplay = QWebEngineScript()
+            autoplay.setName("cctv-autoplay-audio")
+            autoplay.setSourceCode(kiosk.autoplay_bootstrap_js())
+            autoplay.setInjectionPoint(QWebEngineScript.InjectionPoint.DocumentCreation)
+            autoplay.setWorldId(QWebEngineScript.ScriptWorldId.MainWorld)
+            autoplay.setRunsOnSubFrames(False)
+            self.profile.scripts().insert(autoplay)
+        except Exception:
+            pass
+
         self.page = QWebEnginePage(self.profile, self)
         self.page.fullScreenRequested.connect(self._on_fullscreen_requested)
         self.view = QWebEngineView(self.container)
@@ -188,7 +202,7 @@ class ViewerWindow(QWidget):
             self._shortcuts.append(sc)
 
         # --- Temporizadores ---
-        self.url = QUrl(self.config.base_url.rstrip("/") + "/?viewIndex=0")
+        self.url = QUrl(self.config.base_url.rstrip("/") + "/?viewIndex=0&playaudio=true")
         self._inject_timer = QTimer(self)
         self._inject_timer.setInterval(1500)
         self._inject_timer.timeout.connect(self._inject_tick)
@@ -344,7 +358,7 @@ class ViewerWindow(QWidget):
             return
         self._page_loaded = False
         self._inject_ready = False
-        self.url = QUrl(self.config.base_url.rstrip("/") + "/?viewIndex=0")
+        self.url = QUrl(self.config.base_url.rstrip("/") + "/?viewIndex=0&playaudio=true")
         self.view.load(self.url)
 
     def _inject_tick(self) -> None:

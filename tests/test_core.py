@@ -17,10 +17,13 @@ if str(ROOT) not in sys.path:
 from cctv import appconfig, autostart, paths, security, updater  # noqa: E402
 from cctv.agent import bridge, inventory, rtsp  # noqa: E402
 from cctv.agent.bridge import (  # noqa: E402
+    BridgeError,
     _migrate_recordings,
     mutate_recording_settings,
     mutate_storage,
     mutate_sync_view,
+    mutate_video_decoder,
+    video_decoders_from_objects,
 )
 from cctv.agent.client import AgentAPIError, AgentClient  # noqa: E402
 from cctv.viewer_app import kiosk  # noqa: E402
@@ -284,6 +287,26 @@ class InventoryAndMutatorTests(unittest.TestCase):
         self.assertEqual(len(changes), 3)
         self.assertFalse(d["EnableManagement"])
 
+    def test_mutate_video_decoder(self):
+        o = _sample_objects()
+        c = _sample_config()
+        self.assertEqual(video_decoders_from_objects(o)[0]["decoder"], "")
+        # Automático no toca nada
+        self.assertEqual(mutate_video_decoder(o, c, "auto"), [])
+        self.assertEqual(o["cameras"][0]["gpuNew"], {"encoderMethod": "Raw Record"})
+        # CPU cambia sólo gpuNew.decoder
+        changes = mutate_video_decoder(o, c, "cpu")
+        self.assertEqual(len(changes), 1)
+        self.assertEqual(o["cameras"][0]["gpuNew"]["decoder"], "CPU")
+        self.assertEqual(o["cameras"][0]["gpuNew"]["encoderMethod"], "Raw Record")
+        self.assertEqual(o["cameras"][0]["recorder"], {"maxrecordtime": 900, "quality": 5})
+        self.assertEqual(mutate_video_decoder(o, c, "cpu"), [])
+        # GPU y valores inválidos
+        self.assertEqual(len(mutate_video_decoder(o, c, "gpu")), 1)
+        self.assertEqual(o["cameras"][0]["gpuNew"]["decoder"], "GPU")
+        with self.assertRaises(BridgeError):
+            mutate_video_decoder(o, c, "invalido")
+
     def test_mutate_sync_view(self):
         o = _sample_objects()
         c = _sample_config()
@@ -330,6 +353,17 @@ class KioskAndClientTests(unittest.TestCase):
         self.assertIn("__cctvTick", combo)
         self.assertIn("cctv-kiosk-style", combo)
         self.assertIn("welcome to agent dvr", combo)
+        self.assertIn("__cctvEnsureAudio", combo)
+        self.assertIn("autoplayAudio", combo)
+        boot = kiosk.autoplay_bootstrap_js()
+        self.assertIn("autoplayAudio", boot)
+        self.assertIn("localStorage.setItem", boot)
+
+    def test_appconfig_video_decoder_default(self):
+        with tempfile.TemporaryDirectory() as td:
+            cfg = appconfig.AppConfig.load(Path(td) / "config.json")
+            self.assertEqual(cfg.video["decoder"], "auto")
+            self.assertTrue(cfg.viewer["audio"])
 
     def test_client_error_mapping(self):
         with self.assertRaises(AgentAPIError) as cm:

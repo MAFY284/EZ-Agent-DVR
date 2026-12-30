@@ -45,6 +45,7 @@ Las cámaras se identifican con `ot=2` (cámara) y su `oid` (ID visible en Agent
 | Retención (antigüedad/tamaño) | `MediaDirectories[ID].EnableManagement/MaxAge/MaxSize` | No expuesto por la API REST |
 | Duración de segmentos | `objects.json → cameras[].recorder.maxrecordtime` | No expuesto por la API REST |
 | Calidad de grabación | `objects.json → cameras[].recorder.quality` (0–10) | No expuesto por la API REST |
+| Decodificador de vídeo (GPU/CPU) | `objects.json → cameras[].gpuNew.decoder` | No expuesto por la API REST |
 | Vista 0 de Agent DVR (opcional) | `objects.json → UserSettings.entries[0].Views` | No expuesto por la API REST |
 
 Procedimiento (`ConfigBridge.apply`):
@@ -75,7 +76,8 @@ Con el servicio detenido, antes de escribir `config.json`, se mueven las subcarp
   "cameras": [{"oid": 2, "name": "Camera 2", "enabled": true, "source": "rtsp"}],
   "storage": {"directory_id": 0, "path": "…", "retention_days": 7, "custom_days": 0, "max_size_gb": 0, "management_enabled": false},
   "recording": {"segment_minutes": 15, "quality": "media", "devices": {"2": "detect"}},
-  "viewer": {"fullscreen": true, "autostart": false},
+  "viewer": {"fullscreen": true, "autostart": false, "audio": true},
+  "video": {"decoder": "auto"},
   "last_agent_version": "8.4.5.0",
   "first_run_done": true
 }
@@ -89,6 +91,7 @@ Con el servicio detenido, antes de escribir `config.json`, se mueven las subcarp
 - **Calidad**: Alta=8, Media=5, Baja=3 (escala 0–10 de `recorder.quality`).
 - **Segmentos**: 5/10/15/30/60 min ↔ 300/600/900/1800/3600 s.
 - **Retención**: días × 24 = `MaxAge` (horas); GB × 1024 = `MaxSize` (MB); 0 = sin límite.
+- **Decodificador**: `auto` = mantener el valor actual de Agent DVR; `gpu` = `GPU` (hardware); `cpu` = `CPU` (software).
 
 ## Actualizaciones
 

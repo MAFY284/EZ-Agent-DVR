@@ -54,7 +54,7 @@ Al terminar se abre la ventana principal de CCTV Setup y puedes pulsar **«Abrir
 - **Por dispositivo**: elige Continua 24/7, Por movimiento o No grabar (manual) para cada cámara y pulsa **Guardar modos de grabación**. Se aplica al instante sin reiniciar.
 
 ### Configuración general
-- Servidor (host/puerto), credenciales de API opcionales, preferencias de CCTV Viewer, inicio automático con la sesión, copias de seguridad (crear, listar, restaurar) y **Actualizaciones**.
+- Servidor (host/puerto), credenciales de API opcionales, **Reproducción de vídeo** (decodificador de las cámaras: Automático = mantener el valor actual de Agent DVR, GPU o CPU; aplicar GPU/CPU crea copia de seguridad y reinicia Agent DVR unos segundos), preferencias de CCTV Viewer, inicio automático con la sesión, copias de seguridad (crear, listar, restaurar) y **Actualizaciones**.
 
 ### Estado del sistema
 - Estado del servicio y botones Iniciar/Detener/Reiniciar (detener interrumpe grabaciones hasta que lo vuelvas a iniciar).
@@ -63,7 +63,7 @@ Al terminar se abre la ventana principal de CCTV Setup y puedes pulsar **«Abrir
 ## 5. Uso diario: CCTV Viewer
 
 - Doble clic en **CCTV Viewer** (escritorio, menú Inicio o `CCTV-Desktop/CCTV-Viewer/CCTV-Viewer`).
-- Se abre directamente a pantalla completa con la vista en directo; no hay que configurar nada.
+- Se abre directamente a pantalla completa con la vista en directo y el **audio activado desde el primer momento**; no hay que configurar nada.
 - **Atajos**: `F11` pantalla completa; `Esc` salir de pantalla completa; `Ctrl+Q` cerrar. Lleva el ratón a la esquina superior derecha para ver los botones «Salir de pantalla completa» y «Cerrar».
 - Si Agent DVR estaba detenido, el visor lo arranca; si se cae mientras ves las cámaras, muestra un aviso y lo relanza automáticamente.
 - Si añades o quitas cámaras en CCTV Setup con el visor abierto, la vista se actualiza en unos segundos.
@@ -89,6 +89,8 @@ Al terminar se abre la ventana principal de CCTV Setup y puedes pulsar **«Abrir
 | «Agent DVR no responde» | Estado del sistema → Iniciar servicio; revisa que el puerto detectado coincida con `current_port.txt` de Agent DVR. |
 | «Credenciales de la API rechazadas» | Si activaste «Proteger API» en Agent DVR, escribe un usuario administrador y su contraseña en Configuración general → Acceso a la API. |
 | La cámara aparece «Desconectada» | Prueba conexión en Cámaras; verifica IP, usuario/contraseña RTSP y que la cámara admita RTSP. |
+| La imagen en directo parpadea o muestra destellos/franjas verdes | En Configuración general → Reproducción de vídeo elige **CPU (software)** y pulsa «Guardar y aplicar decodificador». |
+| No se oye el audio en CCTV Viewer | Comprueba el volumen del sistema y de la cámara; CCTV Viewer activa el audio automáticamente al arrancar. |
 | La retención no borra todavía | Agent DVR revisa el almacenamiento cada 60 min; pulsa «Ejecutar gestión de almacenamiento ahora». |
 | Error de permisos al cambiar almacenamiento/grabación | En Windows, ejecuta CCTV Setup como administrador (el acceso directo ya lo hace); en Linux necesita `sudo` o `pkexec`. |
 | El registro | `CCTVDesktop/logs/cctv-desktop.log` dentro del directorio compartido de configuración. |

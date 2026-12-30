@@ -67,6 +67,10 @@ def _default_config() -> dict:
         "viewer": {
             "fullscreen": True,
             "autostart": False,
+            "audio": True,
+        },
+        "video": {
+            "decoder": "auto",
         },
         "last_agent_version": "",
         "first_run_done": False,
@@ -142,6 +146,10 @@ class AppConfig:
     @property
     def viewer(self) -> dict:
         return self.data["viewer"]
+
+    @property
+    def video(self) -> dict:
+        return self.data["video"]
 
     @property
     def cameras(self) -> list[dict]:

@@ -221,6 +221,76 @@ def mutate_sync_view(
     return [f"Vista predeterminada {view_index}: cámaras {old_ids} → {new_ids}"]
 
 
+# Modos de decodificador de vídeo por cámara (bloque gpuNew.decoder de objects.json).
+# Valores oficiales que acepta Agent DVR: CPU, GPU, VLC y NONE.
+VIDEO_DECODER_VALUES = {
+    "gpu": "GPU",
+    "cpu": "CPU",
+}
+VIDEO_DECODER_MODES = ("auto",) + tuple(VIDEO_DECODER_VALUES.keys())
+
+
+def video_decoders_from_objects(objects: dict) -> list[dict]:
+    """Devuelve el decodificador configurado en cada cámara (sólo lectura)."""
+    out: list[dict] = []
+    for cam in objects.get("cameras", []) or []:
+        try:
+            oid = int(cam.get("id"))
+        except (TypeError, ValueError):
+            continue
+        gpu = cam.get("gpuNew")
+        decoder = str(gpu.get("decoder") or "") if isinstance(gpu, dict) else ""
+        settings = cam.get("settings")
+        active = bool(settings.get("active", True)) if isinstance(settings, dict) else True
+        out.append(
+            {
+                "oid": oid,
+                "name": str(cam.get("name") or f"Cámara {oid}"),
+                "decoder": decoder,
+                "active": active,
+            }
+        )
+    return out
+
+
+def mutate_video_decoder(
+    objects: dict,
+    config: dict,
+    mode: str,
+    camera_ids: Optional[list[int]] = None,
+) -> list[str]:
+    """Ajusta gpuNew.decoder de las cámaras.
+
+    ``auto`` no modifica nada (mantiene el valor actual de Agent DVR).
+    ``gpu`` y ``cpu`` fijan el decodificador de hardware o software.
+    """
+    key = str(mode or "auto").strip().lower()
+    if key == "auto":
+        return []
+    target = VIDEO_DECODER_VALUES.get(key)
+    if target is None:
+        raise BridgeError(f"Decodificador de vídeo no válido: {mode}")
+    changes: list[str] = []
+    ids = set(int(i) for i in camera_ids) if camera_ids else None
+    for cam in objects.get("cameras", []) or []:
+        try:
+            oid = int(cam.get("id"))
+        except (TypeError, ValueError):
+            continue
+        if ids is not None and oid not in ids:
+            continue
+        name = str(cam.get("name") or f"Cámara {oid}")
+        gpu = cam.get("gpuNew")
+        if not isinstance(gpu, dict):
+            gpu = {}
+            cam["gpuNew"] = gpu
+        old = str(gpu.get("decoder") or "")
+        if old != target:
+            gpu["decoder"] = target
+            changes.append(f"{name}: decodificador {old or '—'} → {target}")
+    return changes
+
+
 # ---------------------------------------------------------------------------
 # Puente
 # ---------------------------------------------------------------------------
@@ -696,6 +766,49 @@ class ConfigBridge:
             except AgentAPIError:
                 pass
         return result
+
+    def video_decoder_info(self) -> list[dict]:
+        """Lee el decodificador actual de las cámaras sin modificar nada."""
+        try:
+            objects = self._read("objects.json")
+        except BridgeError:
+            return []
+        return video_decoders_from_objects(objects)
+
+    def update_video_decoder(self, mode: str, camera_ids: Optional[list[int]] = None) -> BridgeResult:
+        """Aplica el decodificador (GPU/CPU) a las cámaras con copia y rollback."""
+        key = str(mode or "auto").strip().lower()
+
+        def mutator(objects: dict, config: dict) -> list[str]:
+            return mutate_video_decoder(objects, config, key, camera_ids=camera_ids)
+
+        def verify() -> bool:
+            try:
+                form = self.client.load_objects()
+                if not isinstance(form, dict) or form.get("objectList") is None:
+                    return False
+            except AgentAPIError:
+                return False
+            if key in VIDEO_DECODER_VALUES:
+                try:
+                    objects = self._read("objects.json")
+                except BridgeError:
+                    return False
+                target = VIDEO_DECODER_VALUES[key]
+                ids = set(int(i) for i in camera_ids) if camera_ids else None
+                for info in video_decoders_from_objects(objects):
+                    if ids is not None and info["oid"] not in ids:
+                        continue
+                    if info["decoder"] != target:
+                        return False
+            return True
+
+        return self.apply(
+            mutator,
+            files=("objects.json",),
+            reason="decodificador de vídeo",
+            verify=verify,
+        )
 
     def sync_default_view(self, camera_ids: Optional[list[int]] = None, view_index: int = 0) -> BridgeResult:
         def mutator(objects: dict, config: dict) -> list[str]:

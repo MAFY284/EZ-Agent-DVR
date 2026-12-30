@@ -10,6 +10,7 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
+    QComboBox,
     QHBoxLayout,
     QHeaderView,
     QLabel,
@@ -112,6 +113,37 @@ class GeneralPage(BasePage):
         row.addStretch(1)
         api.add_layout(row)
         self.col.addWidget(api)
+
+        # ---------------- Vídeo y audio ----------------
+        video = Card(
+            "Reproducción de vídeo",
+            "Decodificador que usa Agent DVR para las cámaras. Si la imagen en directo parpadea o muestra destellos verdes, "
+            "selecciona CPU (software).",
+        )
+        self.cmb_decoder = QComboBox()
+        self.cmb_decoder.addItem("Automático — mantener el valor actual de Agent DVR", "auto")
+        self.cmb_decoder.addItem("GPU — aceleración por hardware (predeterminado de Agent DVR)", "gpu")
+        self.cmb_decoder.addItem("CPU — decodificación por software (recomendado si hay parpadeo o pantalla verde)", "cpu")
+        video.add(FieldRow("Decodificador de las cámaras", self.cmb_decoder))
+        self.lbl_decoder_current = label("", muted=True, wrap=True)
+        video.add(self.lbl_decoder_current)
+        video.add(
+            label(
+                "Aplicar GPU o CPU detiene Agent DVR unos segundos, crea una copia de seguridad de su configuración, "
+                "cambia únicamente el decodificador de las cámaras y lo reinicia. No modifica grabaciones, códecs de "
+                "grabación ni el resto de ajustes. «Automático» no toca la configuración de Agent DVR. El audio de "
+                "CCTV Viewer se inicia siempre activado.",
+                muted=True,
+                wrap=True,
+            )
+        )
+        row = QHBoxLayout()
+        self.btn_apply_decoder = flat_button("Guardar y aplicar decodificador", "primary")
+        self.btn_apply_decoder.clicked.connect(self._apply_decoder)
+        row.addWidget(self.btn_apply_decoder)
+        row.addStretch(1)
+        video.add_layout(row)
+        self.col.addWidget(video)
 
         # ---------------- CCTV Viewer ----------------
         viewer = Card("CCTV Viewer", "Preferencias de la aplicación de visualización diaria.")
@@ -235,6 +267,12 @@ class GeneralPage(BasePage):
             self.lbl_api_hint.setText("Si Agent DVR no tiene contraseña de API (valor predeterminado en red local), deja estos campos vacíos.")
         self.chk_fullscreen.setChecked(bool(cfg.viewer.get("fullscreen", True)))
         self.chk_autostart.setChecked(autostart.is_autostart_enabled())
+        dec_mode = str(cfg.video.get("decoder") or "auto")
+        dec_idx = self.cmb_decoder.findData(dec_mode)
+        if dec_idx < 0:
+            dec_idx = self.cmb_decoder.findData("auto")
+        self.cmb_decoder.setCurrentIndex(dec_idx)
+        self._refresh_decoder_status()
         self.lbl_config_path.setText(str(paths.config_file()))
         self.lbl_log_path.setText(str(paths.app_log_file()))
         modo = "ejecutable empaquetado (ZIP de release)" if getattr(sys, "frozen", False) else "código fuente (git pull)"
@@ -469,6 +507,81 @@ class GeneralPage(BasePage):
             )
 
         run_task(self, work, ok, err)
+
+    # -- acciones: decodificador -------------------------------------------
+    def _refresh_decoder_status(self) -> None:
+        if self.ctx.bridge is None:
+            self.lbl_decoder_current.setText("Agent DVR no detectado: no se puede leer el decodificador actual.")
+            self.btn_apply_decoder.setEnabled(False)
+            return
+        self.btn_apply_decoder.setEnabled(True)
+        infos = self.ctx.bridge.video_decoder_info()
+        if not infos:
+            self.lbl_decoder_current.setText(
+                "No se pudo leer la configuración de cámaras de Agent DVR (objects.json)."
+            )
+            return
+        labels = {"GPU": "GPU (hardware)", "CPU": "CPU (software)", "VLC": "VLC", "NONE": "Ninguno"}
+        parts = []
+        for info in infos:
+            dec = info.get("decoder") or "sin definir"
+            pretty = labels.get(dec.upper(), dec)
+            mark = "" if info.get("active", True) else " (desactivada)"
+            parts.append(f"{info.get('name')}: {pretty}{mark}")
+        self.lbl_decoder_current.setText("Valor actual en Agent DVR: " + " · ".join(parts) + ".")
+
+    def _apply_decoder(self) -> None:
+        mode = str(self.cmb_decoder.currentData() or "auto")
+        cfg = self.ctx.config
+        if self.ctx.bridge is None:
+            self.banner.show_message("Agent DVR no está instalado.", "warn")
+            return
+        if mode == "auto":
+            cfg.video["decoder"] = "auto"
+            cfg.save()
+            self.ctx.log("Decodificador de vídeo en modo automático (sin cambios en Agent DVR)")
+            self.banner.show_message(
+                "Decodificador en modo automático: no se ha modificado la configuración de Agent DVR.", "ok"
+            )
+            self.refresh()
+            return
+        pretty = "GPU (hardware)" if mode == "gpu" else "CPU (software)"
+        if not confirm(
+            self,
+            "Cambiar decodificador de vídeo",
+            f"Se aplicará el decodificador {pretty} a todas las cámaras de Agent DVR.\n\n"
+            "Agent DVR se detendrá unos segundos, se creará una copia de seguridad automática de su configuración "
+            "y se reiniciará para aplicar el cambio. No se modifican grabaciones, códecs de grabación ni otros ajustes.\n\n"
+            "¿Continuar?",
+            ok_text="Aplicar y reiniciar",
+        ):
+            return
+
+        def work():
+            return self.ctx.bridge.update_video_decoder(mode)
+
+        def ok(res) -> None:
+            cfg.video["decoder"] = mode
+            cfg.save()
+            detail = ""
+            if getattr(res, "changed", None):
+                detail = " (" + "; ".join(res.changed) + ")"
+            self.ctx.log(f"Decodificador de vídeo aplicado: {pretty}{detail}")
+            self.banner.show_message(f"✔ {res.message}: {pretty}.", "ok")
+            self.refresh()
+            self._notify_global()
+
+        def err(msg: str) -> None:
+            self.banner.show_message("✖ " + msg, "error")
+            self.refresh()
+
+        run_task(
+            self,
+            work,
+            ok,
+            err,
+            busy_text="Aplicando decodificador y reiniciando Agent DVR…",
+        )
 
     # -- acciones: visor ---------------------------------------------------
     def _save_viewer(self) -> None:
